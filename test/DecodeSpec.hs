@@ -82,6 +82,14 @@ spec = do
             case decode (BC.init $ encode defaultQuery) of
                 Left (DecodeError {}) -> True
                 _ -> error "Excess input not detected"
+        it "accepts a name of 255 octets" $
+            case decode (queryWithLabels 127) of
+                Right _ -> True
+                Left err -> error $ "Unexpected error: " ++ show err
+        it "rejects a name longer than 255 octets" $
+            case decode (queryWithLabels 128) of
+                Left (DecodeError {}) -> True
+                _ -> error "Too long name not detected"
         it "soa mailbox presentation form" $
             case encode test_soa_in of
                 enc | enc /= fromHexString test_soa_bytes
@@ -91,6 +99,12 @@ spec = do
                         Right m | m /= test_soa_out
                                   -> error $ "Wrong decode of test_soa: " ++ show m
                                 | otherwise -> True
+
+-- A query whose qname consists of n one-octet labels.
+queryWithLabels :: Int -> ByteString
+queryWithLabels n =
+    BC.pack $ "\0\0\1\0\0\1\0\0\0\0\0\0"
+           ++ concat (replicate n "\1a") ++ "\0" ++ "\0\1\0\1"
 
 tripleDecodeTest :: ByteString -> IO ()
 tripleDecodeTest hexbs =

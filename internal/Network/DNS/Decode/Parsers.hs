@@ -457,7 +457,20 @@ atsign = fromIntegral $ fromEnum '@' -- 64
 -- strictly decreasing sequence, which prevents pointer loops.
 --
 getDomain' :: Word8 -> Int -> SGet ByteString
-getDomain' sep1 ptrLimit = do
+getDomain' sep1 ptrLimit = fst <$> getDomainW sep1 ptrLimit 0
+
+-- | RFC 1035 limits the wire length of a domain name to 255 octets.
+maxDomainLength :: Int
+maxDomainLength = 255
+
+-- | Upper bound of compression pointers followed for a single name.
+maxPointerHops :: Int
+maxPointerHops = 127
+
+-- | Like 'getDomain'' but also returns the wire length of the name.
+-- The third argument is the number of pointers already followed.
+getDomainW :: Word8 -> Int -> Int -> SGet (ByteString, Int)
+getDomainW sep1 ptrLimit hops = do
     pos <- getPosition
     c <- getInt8
     let n = getValue c
@@ -467,26 +480,28 @@ getDomain' sep1 ptrLimit = do
     -- target (offset).
     getPtr pos offset = do
         msg <- getInput
-        let parser = skipNBytes offset >> getDomain' sep1 offset
+        let parser = skipNBytes offset >> getDomainW sep1 offset (hops + 1)
         case runSGet parser msg of
             Left (DecodeError err) -> failSGet err
             Left err               -> fail $ show err
-            Right o                -> do
+            Right (o, _)           -> do
                 -- Cache only the presentation form decoding of domain names,
                 -- mailboxes (e.g. SOA rname) are less frequently reused, and
                 -- have a different presentation form, so must not share the
                 -- same cache.
                 when (sep1 == dot) $
-                    push pos (fst o)
-                return (fst o)
+                    push pos o
+                return o
 
     getdomain pos c n
-      | c == 0 = return "." -- Perhaps the root domain?
+      | c == 0 = return (".", 1) -- Perhaps the root domain?
       | isPointer c = do
           d <- getInt8
           let offset = n * 256 + d
           when (offset >= ptrLimit) $
               failSGet "invalid name compression pointer"
+          when (hops >= maxPointerHops) $
+              failSGet "too many name compression pointers"
           if sep1 /= dot
               then getPtr pos offset
               else pop offset >>= \case
@@ -494,15 +509,19 @@ getDomain' sep1 ptrLimit = do
                   Just o  -> return o
       -- As for now, extended labels have no use.
       -- This may change some time in the future.
-      | isExtLabel c = return ""
+      | isExtLabel c = return ("", 1)
       | otherwise = do
           hs <- unparseLabel sep1 <$> getNByteString n
-          ds <- getDomain' dot ptrLimit
+          (ds, len) <- getDomainW dot ptrLimit hops
+          let len' = n + 1 + len
+          when (len' > maxDomainLength) $
+              failSGet "domain name too long"
           let dom = case ds of -- avoid trailing ".."
                   "." -> hs <> "."
                   _   -> hs <> B.singleton sep1 <> ds
-          push pos dom
-          return dom
+          when (sep1 == dot) $
+              push pos (dom, len')
+          return (dom, len')
     getValue c = c .&. 0x3f
     isPointer c = testBit c 7 && testBit c 6
     isExtLabel c = not (testBit c 7) && testBit c 6

@@ -152,13 +152,13 @@ cacheNegative cconf c key v ans = case soas of
     soas = filter (SOA `isTypeOf`) $ authority ans
 
 insertNegative :: CacheConf -> Cache -> Key -> Entry -> TTL -> IO ()
-insertNegative _ c k v ttl = when (ttl /= 0) $ do
+insertNegative CacheConf{..} c k v ttl = when (ttl /= 0) $ do
     ctime <- timeCurrent
     let tim = ctime `timeAdd` life
     insertCache k tim v c
   where
     life :: Seconds
-    life = fromIntegral ttl
+    life = fromIntegral (maximumTTL `min` ttl)
 
 isTypeOf :: TYPE -> ResourceRecord -> Bool
 isTypeOf t ResourceRecord{..} = rrtype == t

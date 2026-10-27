@@ -183,12 +183,16 @@ udpLookup ident retry rcv ai q tm ctls = do
     -- to wait for the right answer, without resending the question.
     -- Note, this eliminates sequence mismatch as a UDP error condition,
     -- instead we'll time out if no matching answer arrives.
+    -- Undecodable datagrams (possibly spoofed) are dropped likewise.
     --
     getAns sock = do
-        resp <- rcv sock
-        if checkResp q ident resp
-        then return resp
-        else getAns sock
+        eresp <- E.try $ rcv sock
+        case eresp of
+            Left (DecodeError _) -> getAns sock
+            Left e -> E.throwIO e
+            Right resp
+              | checkResp q ident resp -> return resp
+              | otherwise -> getAns sock
 
 ----------------------------------------------------------------
 

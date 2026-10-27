@@ -1,5 +1,16 @@
 # ChangeLog
 
+## 4.2.1
+
+- Security: decoding a domain name could consume a lot of CPU time and
+  memory with a crafted message (very long names or many compression
+  pointers). Now names longer than 255 octets and names that follow
+  more than 127 compression pointers are rejected.
+- Security: an undecodable UDP reply (possibly spoofed) aborted the
+  lookup. Now it is dropped and the resolver keeps waiting.
+- The TTL of negative cache entries is now capped by `maximumTTL`.
+- Mailboxes are no longer stored in the domain name cache of the decoder.
+
 ## 4.2.0
 
 - Switching cryptonite to crypton.

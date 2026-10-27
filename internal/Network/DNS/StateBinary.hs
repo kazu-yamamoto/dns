@@ -141,7 +141,7 @@ wsPush dom pos = do
 type SGet = StateT PState (T.Parser ByteString)
 
 data PState = PState {
-    psDomain :: IntMap Domain
+    psDomain :: IntMap (Domain, Int) -- ^ with its wire length
   , psPosition :: Int
   , psInput :: ByteString
   , psAtTime  :: Int64
@@ -167,12 +167,12 @@ addPosition n | n < 0 = failSGet "internal error: negative position increment"
         failSGet "malformed or truncated input"
     ST.put $ PState dom pos' inp t
 
-push :: Int -> Domain -> SGet ()
+push :: Int -> (Domain, Int) -> SGet ()
 push n d = do
     PState dom pos inp t <- ST.get
     ST.put $ PState (IM.insert n d dom) pos inp t
 
-pop :: Int -> SGet (Maybe Domain)
+pop :: Int -> SGet (Maybe (Domain, Int))
 pop n = ST.gets (IM.lookup n . psDomain)
 
 ----------------------------------------------------------------
