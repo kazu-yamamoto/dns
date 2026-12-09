@@ -5,10 +5,9 @@ module Network.DNS.Memo where
 import qualified Control.Reaper as R
 import qualified Data.ByteString as B
 import qualified Data.CaseInsensitive as CI
-import Data.Hourglass (Elapsed)
 import Data.OrdPSQ (OrdPSQ)
 import qualified Data.OrdPSQ as PSQ
-import Time.System (timeCurrent)
+import Data.UnixTime (UnixTime, getUnixTime)
 
 import Network.DNS.Imports
 import Network.DNS.Types.Internal
@@ -17,7 +16,7 @@ data Section = Answer | Authority deriving (Eq, Ord, Show)
 
 type Key = (ByteString
            ,TYPE)
-type Prio = Elapsed
+type Prio = UnixTime
 
 type Entry = Either DNSError [RData]
 
@@ -50,7 +49,7 @@ insertCache (dom,typ) tim ent0 reaper = R.reaperAdd reaper (key,tim,ent)
 -- functions. So, we need to do this redundant way.
 prune :: DB -> IO (DB -> DB)
 prune oldpsq = do
-    tim <- timeCurrent
+    tim <- getUnixTime
     let (_, pruned) = PSQ.atMostView tim oldpsq
     return $ \newpsq -> foldl' ins pruned $ PSQ.toList newpsq
   where
