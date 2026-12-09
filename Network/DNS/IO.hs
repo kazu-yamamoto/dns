@@ -24,8 +24,8 @@ import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Char8 as BS
 import qualified Data.ByteString.Lazy.Char8 as LBS
 import Data.IP (IPv4, IPv6)
-import Time.System (timeCurrent)
-import Time.Types (Elapsed(..), Seconds(..))
+import Data.UnixTime (UnixTime(..), getUnixTime)
+import Foreign.C.Types (CTime(..))
 import Network.Socket (Socket, SockAddr)
 import Network.Socket.ByteString (recv, recvFrom)
 import qualified Network.Socket.ByteString as Socket
@@ -48,7 +48,7 @@ receive :: Socket -> IO DNSMessage
 receive sock = do
     let bufsiz = fromIntegral maxUdpSize
     bs <- recv sock bufsiz `E.catch` \e -> E.throwIO $ NetworkFailure e
-    Elapsed (Seconds now) <- timeCurrent
+    now <- currentTime
     case decodeAt now bs of
         Left  e   -> E.throwIO e
         Right msg -> return msg
@@ -62,10 +62,16 @@ receiveFrom :: Socket -> IO (DNSMessage, SockAddr)
 receiveFrom sock = do
     let bufsiz = fromIntegral maxUdpSize
     (bs, client) <- recvFrom sock bufsiz `E.catch` \e -> E.throwIO $ NetworkFailure e
-    Elapsed (Seconds now) <- timeCurrent
+    now <- currentTime
     case decodeAt now bs of
         Left  e   -> E.throwIO e
         Right msg -> return (msg, client)
+
+-- | The current epoch time in seconds.
+currentTime :: IO Int64
+currentTime = do
+    UnixTime (CTime t) _ <- getUnixTime
+    return $ fromIntegral t
 
 -- | Receive and decode a single 'DNSMesage' from a virtual-circuit (TCP).  It
 -- is up to the caller to implement any desired timeout. An 'DNSError' is
@@ -75,7 +81,7 @@ receiveVC :: Socket -> IO DNSMessage
 receiveVC sock = do
     len <- toLen <$> recvDNS sock 2
     bs <- recvDNS sock len
-    Elapsed (Seconds now) <- timeCurrent
+    now <- currentTime
     case decodeAt now bs of
         Left e    -> E.throwIO e
         Right msg -> return msg

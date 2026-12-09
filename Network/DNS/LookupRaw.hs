@@ -12,9 +12,8 @@ module Network.DNS.LookupRaw (
   , fromDNSMessage
   ) where
 
-import Data.Hourglass (timeAdd, Seconds)
 import Prelude hiding (lookup)
-import Time.System (timeCurrent)
+import Data.UnixTime (addUnixDiffTime, getUnixTime, secondsToUnixDiffTime)
 import Network.Socket (Socket)
 
 import Network.DNS.IO
@@ -137,12 +136,9 @@ cachePositive cconf c key rss
 
 insertPositive :: CacheConf -> Cache -> Key -> Entry -> TTL -> IO ()
 insertPositive CacheConf{..} c k v ttl = when (ttl /= 0) $ do
-    ctime <- timeCurrent
-    let tim = ctime `timeAdd` life
+    ctime <- getUnixTime
+    let tim = ctime `addUnixDiffTime` secondsToUnixDiffTime (maximumTTL `min` ttl)
     insertCache k tim v c
-  where
-    life :: Seconds
-    life = fromIntegral (maximumTTL `min` ttl)
 
 cacheNegative :: CacheConf -> Cache -> Key -> Entry -> DNSMessage -> IO ()
 cacheNegative cconf c key v ans = case soas of
@@ -153,12 +149,9 @@ cacheNegative cconf c key v ans = case soas of
 
 insertNegative :: CacheConf -> Cache -> Key -> Entry -> TTL -> IO ()
 insertNegative CacheConf{..} c k v ttl = when (ttl /= 0) $ do
-    ctime <- timeCurrent
-    let tim = ctime `timeAdd` life
+    ctime <- getUnixTime
+    let tim = ctime `addUnixDiffTime` secondsToUnixDiffTime (maximumTTL `min` ttl)
     insertCache k tim v c
-  where
-    life :: Seconds
-    life = fromIntegral (maximumTTL `min` ttl)
 
 isTypeOf :: TYPE -> ResourceRecord -> Bool
 isTypeOf t ResourceRecord{..} = rrtype == t

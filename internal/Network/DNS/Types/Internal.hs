@@ -15,9 +15,9 @@ import qualified Data.ByteString.Char8 as BS
 import Data.CaseInsensitive (CI)
 import qualified Data.CaseInsensitive as CI
 import Data.Char (intToDigit)
-import qualified Data.Hourglass as H
 import Data.IP (IP(..), IPv4, IPv6)
 import qualified Data.Semigroup as Sem
+import Data.UnixTime (formatUnixTimeGMT, fromEpochTime)
 
 import qualified Network.DNS.Base32Hex as B32
 import Network.DNS.Imports
@@ -964,10 +964,7 @@ instance Show RD_RRSIG where
         ]
       where
         showTime :: Int64 -> String
-        showTime t = H.timePrint fmt $ H.Elapsed $ H.Seconds t
-          where
-            fmt = [ H.Format_Year4, H.Format_Month2, H.Format_Day2
-                  , H.Format_Hour,  H.Format_Minute, H.Format_Second ]
+        showTime t = BS.unpack $ formatUnixTimeGMT "%Y%m%d%H%M%S" $ fromEpochTime $ fromIntegral t
 
 -- | Raw data format for each type.
 data RData = RD_A IPv4           -- ^ IPv4 address
