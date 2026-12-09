@@ -1,5 +1,10 @@
 # ChangeLog
 
+## 4.2.2
+
+- Replace hourglass with unix-time
+  [#179](https://github.com/kazu-yamamoto/dns/pull/179)
+
 ## 4.2.1
 
 - Security: decoding a domain name could consume a lot of CPU time and
