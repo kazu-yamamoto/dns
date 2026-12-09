@@ -6,7 +6,7 @@ license-file:       LICENSE
 maintainer:         Kazu Yamamoto <kazu@iij.ad.jp>
 author:             Kazu Yamamoto <kazu@iij.ad.jp>
 tested-with:
-    ghc ==8.0.2 ghc ==8.2.2 ghc ==8.4.4 ghc ==8.6.5 ghc ==8.8.1
+    ghc ==9.2 || ==9.6 || ==9.10 || ==9.12
 
 synopsis:           DNS library in Haskell
 description:

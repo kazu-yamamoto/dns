@@ -12,46 +12,78 @@ jobs:
 
     strategy:
       fail-fast: false
+      # Linux covers the compiler range.  macOS and Windows matter only for
+      # what they do differently (resolv.conf vs. iphlpapi), which does not
+      # vary by compiler, so they run the newest one alone.
       matrix:
-        os:  [ 'ubuntu-latest', 'macOS-latest', 'windows-latest' ]
-        ghc: [ '8.10', '9.0', '9.2' ]
-        exclude:
-        - os: windows-latest
-          ghc: '8.10'
+        include:
+          - { os: ubuntu-latest,  ghc: '9.2'  }
+          - { os: ubuntu-latest,  ghc: '9.6'  }
+          - { os: ubuntu-latest,  ghc: '9.10' }
+          - { os: ubuntu-latest,  ghc: '9.12' }
+          - { os: macOS-latest,   ghc: '9.12' }
+          - { os: windows-latest, ghc: '9.12' }
+
+    env:
+      cache-name: cabal-ghc
+      target-config: --test-show-details=streaming --enable-tests --disable-benchmarks
+      # No doctest: the examples in the Haddock show live answers of
+      # third-party zones, which change.  LookupSpec covers the network path.
 
     steps:
-    - uses: actions/checkout@v3
+    - run: git config --global core.autocrlf false
 
-    - uses: haskell/actions/setup@v2
+    - uses: actions/checkout@v7
+
+    - uses: haskell-actions/setup@v2
+      id: setup
       with:
         ghc-version: ${{ matrix.ghc }}
         cabal-version: latest
 
-    - name: Cache
-      uses: actions/cache@v3
-      env:
-        cache-name: cache-cabal
+    - name: Install gold, which GHC 9.2 and 9.4 link with
+      if: ${{ runner.os == 'Linux' }}
+      run: command -v ld.gold || (sudo apt-get update && sudo apt-get install -y binutils-gold)
+
+    # The ld of the Xcode the image selects cannot read the SDK stubs that
+    # clang picks up from the Command Line Tools; the latter's own ld can.
+    - name: Link with the Command Line Tools
+      if: ${{ runner.os == 'macOS' }}
+      run: sudo xcode-select -s /Library/Developer/CommandLineTools
+
+    # The store only: restoring the package index with it would hide
+    # everything published since the cache was written.
+    - name: Restore Cache
+      uses: actions/cache/restore@v6
       with:
-        path: ~/.cabal
-        key: ${{ runner.os }}-build-${{ env.cache-name }}-${{ hashFiles('**/*.cabal') }}-${{ hashFiles('**/cabal.project') }}
-        restore-keys: |
-          ${{ runner.os }}-build-${{ env.cache-name }}-
-          ${{ runner.os }}-build-
-          ${{ runner.os }}-
+        path: ${{ steps.setup.outputs.cabal-store }}
+        key: ${{ env.cache-name }}-${{ runner.os }}-${{ steps.setup.outputs.ghc-version }}-${{ hashFiles('**/*.cabal') }}-${{ hashFiles('**/cabal.project') }}
+
+    - name: Hackage index
+      shell: bash
+      run: cabal update
 
     - name: Install dependencies
+      id: inst-dep
+      shell: bash
       run: |
-        cabal update
-        cabal build --only-dependencies --enable-tests --disable-benchmarks
+        if cabal build --offline --only-dependencies ${{ env.target-config }} all
+        then
+          echo "installed=false" >> "$GITHUB_OUTPUT"
+        else
+          cabal build --only-dependencies ${{ env.target-config }} all
+          echo "installed=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Save Cache
+      uses: actions/cache/save@v6
+      if: ${{ steps.inst-dep.outputs.installed == 'true' }}
+      with:
+        path: ${{ steps.setup.outputs.cabal-store }}
+        key: ${{ env.cache-name }}-${{ runner.os }}-${{ steps.setup.outputs.ghc-version }}-${{ hashFiles('**/*.cabal') }}-${{ hashFiles('**/cabal.project') }}
 
     - name: Build
-      run: cabal build --enable-tests --disable-benchmarks all
+      run: cabal build ${{ env.target-config }} all
 
     - name: Run tests
-      run: cabal test --test-show-details=streaming
-
-    - name: Run doctest
-      if: ${{ runner.os == 'Linux' }}
-      run: |
-        cabal install doctest --overwrite-policy=always
-        cabal repl --build-depends=QuickCheck --with-ghc=doctest dns
+      run: cabal test ${{ env.target-config }} all
