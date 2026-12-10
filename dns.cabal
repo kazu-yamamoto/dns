@@ -1,6 +1,6 @@
 cabal-version:      2.0
 name:               dns
-version:            4.2.1
+version:            4.2.2
 license:            BSD3
 license-file:       LICENSE
 maintainer:         Kazu Yamamoto <kazu@iij.ad.jp>
