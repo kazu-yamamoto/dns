@@ -35,7 +35,7 @@
 --   >>>
 --   >>> rs <- makeResolvSeed defaultResolvConf
 --   >>> withResolver rs $ \resolver -> lookupA resolver hostname
---   Right [93.184.216.34]
+--   Right [...]
 --
 --   The only error that we can easily cause is a timeout. We do this
 --   by creating and utilizing a 'ResolvConf' which has a timeout of
@@ -148,11 +148,11 @@ lookupAAAA rlv dom = do
 --   Right [(".",0)]
 --
 --
---   The domain \"mew.org\" does however have a single MX:
+--   The domain \"iij.ad.jp\" does however have a single MX:
 --
 --   >>> rs2 <- makeResolvSeed defaultResolvConf
---   >>> withResolver rs2 $ \resolver -> lookupMX resolver "mew.org"
---   Right [("mail.mew.org.",10)]
+--   >>> withResolver rs2 $ \resolver -> lookupMX resolver "iij.ad.jp"
+--   Right [("omgi.iij.ad.jp.",10)]
 --
 --   Also note that all hostnames are returned with a trailing dot to
 --   indicate the DNS root.
@@ -161,7 +161,7 @@ lookupAAAA rlv dom = do
 --   is empty.  But, \"no results\" is still a successful result.
 --
 --   >>> rs3 <- makeResolvSeed defaultResolvConf
---   >>> withResolver rs3 $ \resolver -> lookupMX resolver "mail.mew.org"
+--   >>> withResolver rs3 $ \resolver -> lookupMX resolver "omgi.iij.ad.jp"
 --   Right []
 --
 lookupMX :: Resolver -> Domain -> IO (Either DNSError [(Domain,Int)])
@@ -186,7 +186,7 @@ lookupMX rlv dom = do
 --   >>> rs <- makeResolvSeed defaultResolvConf
 --   >>> ips <- withResolver rs $ \resolver -> lookupAviaMX resolver "wide.ad.jp"
 --   >>> fmap sort ips
---   Right [203.178.136.30]
+--   Right [...]
 --
 --   Since there is more than one result, it is necessary to sort the
 --   list in order to check for equality.
@@ -284,7 +284,7 @@ lookupNS = lookupNSImpl DNS.lookup
 --   >>> rs <- makeResolvSeed rc
 --   >>> ns <- withResolver rs $ \resolver -> lookupNSAuth resolver "example.com"
 --   >>> fmap sort ns
---   Right ["a.iana-servers.net.","b.iana-servers.net."]
+--   Right ["elliott.ns.cloudflare.com.","hera.ns.cloudflare.com."]
 --
 lookupNSAuth :: Resolver -> Domain -> IO (Either DNSError [Domain])
 lookupNSAuth = lookupNSImpl DNS.lookupAuth
@@ -302,7 +302,7 @@ lookupNSAuth = lookupNSImpl DNS.lookupAuth
 --
 --   >>> rs <- makeResolvSeed defaultResolvConf
 --   >>> withResolver rs $ \resolver -> lookupTXT resolver "mew.org"
---   Right ["v=spf1 +mx -all"]
+--   Right ["v=spf1 -all"]
 --
 lookupTXT :: Resolver -> Domain -> IO (Either DNSError [ByteString])
 lookupTXT rlv dom = do
@@ -417,10 +417,10 @@ lookupRDNS rlv ip = lookupPTR rlv dom
 --   Examples:
 --
 --   >>> rs <- makeResolvSeed defaultResolvConf
---   >>> withResolver rs $ \resolver -> lookupSRV resolver "_xmpp-server._tcp.jabber.ietf.org"
---   Right [(5,0,5269,"_dc-srv.6661af51975d._xmpp-server._tcp.jabber.ietf.org.")]
+--   >>> withResolver rs $ \resolver -> lookupSRV resolver "_imaps._tcp.gmail.com"
+--   Right [(5,0,993,"imap.gmail.com.")]
 
--- Though the "jabber.ietf.orgs" SRV record may prove reasonably stable, as
+-- Though the "gmail.com" SRV record may prove reasonably stable, as
 -- with anything else published in DNS it is subject to change.  Also, this
 -- example only works when connected to the Internet.  Perhaps the above
 -- example should be displayed in a format that is not recognized as a test

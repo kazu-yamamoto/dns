@@ -39,7 +39,7 @@ import Network.DNS.Types.Resolver
 --
 --   >>> rs <- makeResolvSeed defaultResolvConf
 --   >>> withResolver rs $ \resolver -> lookup resolver "www.example.com" A
---   Right [93.184.216.34]
+--   Right [...]
 --
 lookup :: Resolver -> Domain -> TYPE -> IO (Either DNSError [RData])
 lookup = lookupSection Answer
